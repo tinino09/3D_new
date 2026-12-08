@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebCraft 3D｜全端網頁設計浮空群島（完整交付版）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #050714; font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif; color: #e2e8f0; }
+  #canvas-container { position: fixed; inset: 0; }
+
+  /* ==========================================
+     電影級開場遮罩
+     ========================================== */
+  #intro-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: radial-gradient(circle at 50% 45%, rgba(22, 18, 66, 0.85), rgba(4, 6, 21, 0.96));
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+    transition: opacity 0.75s ease, visibility 0.75s ease;
+  }
+  #intro-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .intro-pill {
+    font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(14, 165, 233, 0.12);
+    padding: 5px 14px; border-radius: 99px; margin-bottom: 16px;
+  }
+  .intro-title {
+    font-size: clamp(28px, 4.5vw, 48px); font-weight: 800; letter-spacing: 1px;
+    background: linear-gradient(135deg, #38bdf8 0%, #c084fc 55%, #f472b6 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .intro-desc {
+    max-width: 580px; font-size: 14px; line-height: 1.75; color: #cbd5e1; margin-bottom: 28px;
+  }
+  #start-btn {
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    border: 1px solid rgba(165, 243, 252, 0.6);
+    color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0.8px;
+    padding: 14px 36px; border-radius: 99px; cursor: pointer;
+    box-shadow: 0 0 28px rgba(56, 189, 248, 0.45), 0 8px 24px rgba(0, 0, 0, 0.5);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  #start-btn:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 38px rgba(192, 132, 252, 0.7), 0 12px 30px rgba(0, 0, 0, 0.6);
+  }
+  .intro-audio-note { font-size: 12px; color: #94a3b8; margin-top: 14px; }
+
+  /* 運鏡導覽略過提示條 */
+  #flyover-bar {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+    z-index: 60; display: none; align-items: center; gap: 16px;
+    background: rgba(10, 14, 34, 0.82); border: 1px solid rgba(56, 189, 248, 0.45);
+    backdrop-filter: blur(12px); padding: 10px 22px; border-radius: 99px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  #flyover-caption { font-size: 13px; font-weight: 600; color: #e0f2fe; }
+  #skip-flyover-btn {
+    background: rgba(56, 189, 248, 0.22); border: 1px solid #38bdf8;
+    color: #38bdf8; font-size: 12px; font-weight: 700; padding: 5px 14px;
+    border-radius: 99px; cursor: pointer; transition: all 0.2s;
+  }
+  #skip-flyover-btn:hover { background: #38bdf8; color: #050714; }
+
+  /* ==========================================
+     極簡自動隱藏 HUD 與雙軌任務進度條
+     ========================================== */
+  .hud-layer { transition: opacity 0.45s ease; }
+  .hud-layer.hud-idle { opacity: 0.16; }
+  .hud-layer.hud-idle:hover { opacity: 1; }
+
+  #hud-top {
+    position: fixed; top: 16px; left: 20px; right: 20px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10; gap: 12px;
+  }
+  .brand-card {
+    background: rgba(11, 16, 38, 0.76);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    backdrop-filter: blur(10px);
+    padding: 11px 16px; border-radius: 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+  }
+  .brand-title { font-size: 16px; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge-stage { font-size: 11px; background: linear-gradient(90deg, #06b6d4, #8b5cf6); color: #fff; padding: 2px 9px; border-radius: 99px; font-weight: 600; }
+  .quest-row { display: flex; gap: 10px; margin-top: 7px; flex-wrap: wrap; }
+  .quest-pill {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 8px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(99, 102, 241, 0.4);
+    color: #e2e8f0; display: flex; align-items: center; gap: 6px;
+  }
+  .quest-pill.done { border-color: #34d399; color: #6ee7b7; background: rgba(6, 78, 59, 0.45); }
+
+  /* 右上角收折控制選單 */
+  .menu-wrap { position: relative; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .top-pill-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .zone-pill {
+    background: rgba(11, 16, 38, 0.78); border: 1px solid rgba(168, 85, 247, 0.4);
+    backdrop-filter: blur(10px); padding: 8px 14px; border-radius: 99px;
+    font-size: 12px; font-weight: 600; color: #c084fc;
+  }
+  #menu-toggle-btn {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #38bdf8; padding: 8px 14px; border-radius: 99px; font-size: 12px; font-weight: 700;
+    cursor: pointer; backdrop-filter: blur(10px); transition: all 0.2s;
+  }
+  #menu-toggle-btn:hover { background: rgba(56, 189, 248, 0.2); }
+
+  #menu-dropdown {
+    display: none; flex-direction: column; gap: 10px;
+    background: rgba(11, 16, 38, 0.92); border: 1px solid rgba(99, 102, 241, 0.45);
+    backdrop-filter: blur(14px); padding: 14px 16px; border-radius: 16px;
+    width: 275px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  }
+  #menu-dropdown.open { display: flex; }
+  .menu-section-title { font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; }
+  .glide-wrap { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #cbd5e1; }
+  .glide-bar-bg { flex: 1; height: 7px; background: rgba(30, 41, 59, 0.9); border-radius: 99px; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.3); }
+  #glide-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #06b6d4, #a855f7); transition: width 0.08s linear; }
+
+  .btn-group-row { display: flex; gap: 5px; }
+  .ctrl-btn {
+    flex: 1; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(99, 102, 241, 0.35);
+    color: #cbd5e1; font-size: 11px; padding: 6px 6px; border-radius: 8px; cursor: pointer;
+    transition: all 0.2s; font-weight: 600; text-align: center;
+  }
+  .ctrl-btn:hover { border-color: #38bdf8; color: #fff; }
+  .ctrl-btn.active { background: linear-gradient(90deg, #0284c7, #7c3aed); border-color: #38bdf8; color: #fff; }
+
+  .menu-help { font-size: 11px; line-height: 1.65; color: #94a3b8; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px; }
+  kbd {
+    background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 4px; padding: 0 5px; font-size: 10px; color: #38bdf8; font-family: monospace;
+  }
+
+  /* 底部一鍵傳送列 */
+  #teleport-bar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    background: rgba(10, 14, 34, 0.82);
+    border: 1px solid rgba(99, 102, 241, 0.4);
+    backdrop-filter: blur(12px);
+    padding: 8px 12px; border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    z-index: 10; max-width: 95vw;
+  }
+  .tp-btn {
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #e2e8f0; padding: 7px 13px; border-radius: 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.2s ease; display: flex; align-items: center; gap: 6px;
+  }
+  .tp-btn:hover {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: #38bdf8; transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.3);
+  }
+  .tp-btn.active {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.35), rgba(139, 92, 246, 0.4));
+    border-color: #a855f7; color: #fff;
+  }
+  .tp-btn.lit { border-color: #34d399; }
+  .tp-num {
+    background: rgba(56, 189, 248, 0.2); color: #38bdf8;
+    width: 18px; height: 18px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+  }
+  .tp-btn.lit .tp-num { background: rgba(16, 185, 129, 0.3); color: #6ee7b7; }
+
+  /* 互動近距離提示與 Toast */
+  #interact-prompt {
+    position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8;
+    color: #e0f2fe; padding: 9px 20px; border-radius: 99px;
+    font-size: 13px; font-weight: 700; display: none; align-items: center; gap: 8px;
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.45); z-index: 15; cursor: pointer;
+  }
+  #toast-msg {
+    position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 165, 233, 0.26); border: 1px solid #38bdf8;
+    color: #e0f2fe; padding: 9px 20px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; z-index: 25; backdrop-filter: blur(8px);
+  }
+
+  /* ==========================================
+     三段式知識與轉職實戰對話視窗
+     ========================================== */
+  #dialogue-modal {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(4, 6, 21, 0.72); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  #dialogue-modal.open { display: flex; }
+  .dlg-card {
+    width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto;
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.97), rgba(23, 18, 58, 0.96));
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 20px; padding: 24px 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 35px rgba(56, 189, 248, 0.2);
+  }
+  .dlg-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding-bottom: 14px; margin-bottom: 16px; }
+  .dlg-unit-tag { font-size: 11px; font-weight: 700; color: #38bdf8; letter-spacing: 1px; margin-bottom: 4px; }
+  .dlg-title { font-size: 21px; font-weight: 800; color: #f8fafc; }
+  .dlg-role { font-size: 13px; color: #c084fc; font-weight: 600; margin-top: 2px; }
+  #dlg-close-btn {
+    background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.4);
+    color: #cbd5e1; width: 34px; height: 34px; border-radius: 50%; font-size: 16px;
+    cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+  }
+  #dlg-close-btn:hover { background: #ef4444; border-color: #ef4444; color: #fff; }
+
+  .dlg-section { margin-bottom: 16px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 12px; padding: 13px 16px; }
+  .dlg-sec-title { font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .dlg-sec-body { font-size: 13.5px; line-height: 1.7; color: #e2e8f0; }
+  .dlg-sec-body code { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; padding: 1px 6px; border-radius: 4px; font-family: monospace; font-size: 12.5px; }
+  .dlg-practice { border-color: rgba(232, 121, 249, 0.35); background: rgba(46, 16, 101, 0.32); }
+  .dlg-practice .dlg-sec-title { color: #f0abfc; }
+
+  .dlg-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 12px; flex-wrap: wrap; }
+  .dlg-status { font-size: 12.5px; font-weight: 700; color: #34d399; }
+  #dlg-complete-btn {
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    border: 1px solid #38bdf8; color: #fff; font-size: 13.5px; font-weight: 700;
+    padding: 10px 24px; border-radius: 99px; cursor: pointer; transition: all 0.2s;
+  }
+  #dlg-complete-btn:hover { transform: translateY(-1px); box-shadow: 0 0 20px rgba(56, 189, 248, 0.5); }
+
+  /* Debug 面板 */
+  #debug-panel {
+    position: fixed; bottom: 72px; left: 20px; z-index: 30;
+    background: rgba(5, 7, 20, 0.88); border: 1px solid #38bdf8;
+    border-radius: 10px; padding: 10px 14px; font-family: monospace;
+    font-size: 11px; color: #7dd3fc; line-height: 1.6; display: none;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<!-- 電影級開場遮罩 -->
+<div id="intro-overlay">
+  <div class="intro-pill">WEBCRAFT 3D ・ FULL-STACK LEARNING SANDBOX</div>
+  <h1 class="intro-title">全端網頁設計浮空群島</h1>
+  <p class="intro-desc">
+    專為大學通識與成人轉職實戰打造的 3D 互動學習箱庭。<br>
+    與五位業界專家對話點亮技術信標，並蒐集散落群島的「全端網頁設計知識信物」，解鎖夜空極光與程式碼流星雨慶典！
+  </p>
+  <button id="start-btn">🚀 啟動全息投影・進入群島</button>
+  <div class="intro-audio-note">點擊進入將啟用 Web Audio 合成環境音效（支持按 Esc 略過開場運鏡）</div>
+</div>
+
+<!-- 運鏡導覽字幕與略過按鈕 -->
+<div id="flyover-bar">
+  <span id="flyover-caption">🎬 正在巡航全端網頁設計浮空群島...</span>
+  <button id="skip-flyover-btn">略過導覽 (Esc)</button>
+</div>
+
+<!-- 頂部極簡 HUD -->
+<div id="hud-top" class="hud-layer">
+  <div class="brand-card">
+    <div class="brand-title">WebCraft 3D｜全端網頁設計浮空群島 <span class="badge-stage">完整交付版</span></div>
+    <div class="quest-row">
+      <div class="quest-pill" id="beacon-counter">🗼 互動信標點亮：0 / 5</div>
+      <div class="quest-pill" id="token-counter" style="cursor:pointer;" title="點擊查看未收集信物線索">💎 知識信物收集：0 / 5（點我看線索）</div>
+    </div>
+  </div>
+
+  <div class="menu-wrap">
+    <div class="top-pill-row">
+      <div class="zone-pill" id="current-zone">📍 主島・代碼牌坊入口</div>
+      <button id="menu-toggle-btn">⚙️ 控制選單</button>
+    </div>
+
+    <div id="menu-dropdown">
+      <div>
+        <div class="menu-section-title">滑翔翼能量</div>
+        <div class="glide-wrap">
+          <div class="glide-bar-bg"><div id="glide-bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="menu-section-title">畫質設定（自動偵測與切換）</div>
+        <div class="btn-group-row">
+          <button class="ctrl-btn quality-btn active" data-quality="high">✨ 高畫質</button>
+          <button class="ctrl-btn quality-btn" data-quality="medium">⚖️ 中畫質</button>
+          <button class="ctrl-btn quality-btn" data-quality="low">⚡ 流暢</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="menu-section-title">大氣天色預設</div>
+        <div class="btn-group-row">
+          <button class="ctrl-btn sky-btn active" data-sky="cyberNight">🌌 星夜</button>
+          <button class="ctrl-btn sky-btn" data-sky="neonDusk">🌆 暮霞</button>
+          <button class="ctrl-btn sky-btn" data-sky="dawnMatrix">🌅 晨曦</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="menu-section-title">音效與導覽</div>
+        <div class="btn-group-row">
+          <button class="ctrl-btn active" id="sound-toggle-btn">🔊 音效：開</button>
+          <button class="ctrl-btn" id="replay-intro-btn">🎬 重播運鏡</button>
+        </div>
+      </div>
+
+      <div class="menu-help">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 ｜ <kbd>Shift</kbd> 衝刺</div>
+        <div><kbd>Space</kbd> 跳躍 ／ 空中滑翔 ｜ <kbd>F</kbd> 對話點亮信標</div>
+        <div><kbd>Tab</kbd> 隱藏或喚醒介面</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="interact-prompt">💬 按 <kbd>F</kbd> 或點擊此處與專家對話</div>
+<div id="toast-msg">🌀 觸發雲海上升氣流，已將您送回最近平台！</div>
+<div id="debug-panel"></div>
+
+<!-- 三段式知識對話視窗 -->
+<div id="dialogue-modal">
+  <div class="dlg-card">
+    <div class="dlg-header">
+      <div>
+        <div class="dlg-unit-tag" id="dlg-unit-tag">UNIT 01 ・ UI/UX DESIGN</div>
+        <div class="dlg-title" id="dlg-title">響應式介面設計與 Figma 系統</div>
+        <div class="dlg-role" id="dlg-role">導師：Linus 陳・資深 UI/UX 設計師</div>
+      </div>
+      <button id="dlg-close-btn" title="關閉 (Esc)">✕</button>
+    </div>
+
+    <div class="dlg-section">
+      <div class="dlg-sec-title">💡 核心概念與開發心法</div>
+      <div class="dlg-sec-body" id="dlg-concept"></div>
+    </div>
+
+    <div class="dlg-section">
+      <div class="dlg-sec-title">🛠️ 現代產業實戰標準</div>
+      <div class="dlg-sec-body" id="dlg-industry"></div>
+    </div>
+
+    <div class="dlg-section dlg-practice">
+      <div class="dlg-sec-title">🚀 課後實作與作品集轉職任務</div>
+      <div class="dlg-sec-body" id="dlg-practice"></div>
+    </div>
+
+    <div class="dlg-footer">
+      <div class="dlg-status" id="dlg-status">✨ 點亮此站點信標並收錄課程筆記</div>
+      <button id="dlg-complete-btn">✅ 點亮信標並完成學習</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部一鍵傳送列 -->
+<div id="teleport-bar" class="hud-layer">
+  <button class="tp-btn active" data-target="unit1"><span class="tp-num">1</span>主島・UI/UX 設計工坊</button>
+  <button class="tp-btn" data-target="unit2"><span class="tp-num">2</span>主島・HTML5 代碼神殿</button>
+  <button class="tp-btn" data-target="summit"><span class="tp-num">★</span>山頂・全端星象儀</button>
+  <button class="tp-btn" data-target="unit3"><span class="tp-num">3</span>衛星島 A・CSS3 彈性花園</button>
+  <button class="tp-btn" data-target="unit4"><span class="tp-num">4</span>衛星島 B・JS 動態齒輪塔</button>
+  <button class="tp-btn" data-target="unit5"><span class="tp-num">5</span>衛星島 C・雲端部署燈塔</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function() {
+  // ==========================================
+  // 1. Web Audio API 程式合成音效引擎
+  // ==========================================
+  const SoundEngine = {
+    ctx: null,
+    enabled: true,
+    bgmInterval: null,
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.startAmbientPad();
+    },
+    playTone(freq, type, duration, gainVal = 0.12, slideTo = null) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    playJump() { this.playTone(240, 'sine', 0.22, 0.14, 520); },
+    playBoost() {
+      this.playTone(330, 'triangle', 0.35, 0.16, 880);
+      setTimeout(() => this.playTone(554, 'sine', 0.3, 0.12, 1108), 80);
+    },
+    playTeleport() {
+      this.playTone(587.33, 'sine', 0.18, 0.12);
+      setTimeout(() => this.playTone(880, 'sine', 0.28, 0.12), 90);
+    },
+    playRescue() { this.playTone(220, 'triangle', 0.4, 0.14, 440); },
+    playCollect() {
+      this.playTone(659.25, 'sine', 0.15, 0.14);
+      setTimeout(() => this.playTone(880, 'sine', 0.22, 0.14), 70);
+      setTimeout(() => this.playTone(1318.5, 'triangle', 0.32, 0.14), 140);
+    },
+    playBeaconLit() {
+      [440, 554.37, 659.25, 880].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 'triangle', 0.35, 0.13), i * 85);
+      });
+    },
+    playFinale() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 'sine', 0.65, 0.15), i * 110);
+      });
+    },
+    startAmbientPad() {
+      if (this.bgmInterval) return;
+      const notes = [261.63, 329.63, 392.00, 493.88, 587.33];
+      let step = 0;
+      this.bgmInterval = setInterval(() => {
+        if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+        this.playTone(notes[step % notes.length], 'sine', 1.8, 0.024);
+        step++;
+      }, 2200);
+    }
+  };
+
+  // ==========================================
+  // 2. 場景、相機、渲染器與畫質分級系統
+  // ==========================================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x090d26, 0.0032);
+
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 850);
+  camera.position.set(0, 42, 95);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 5;
+  controls.maxDistance = 42;
+
+  const hemiLight = new THREE.HemisphereLight(0x6366f1, 0x0f172a, 0.95);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
+  dirLight.position.set(45, 95, 55);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 260;
+  const d = 85;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+
+  const rimLight = new THREE.PointLight(0xd946ef, 1.6, 160);
+  rimLight.position.set(-40, 48, -35);
+  scene.add(rimLight);
+
+  let currentQuality = 'high';
+  function applyQuality(q) {
+    currentQuality = q;
+    if (q === 'high') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+    } else if (q === 'medium') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+    } else {
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+    }
+    if (dirLight.shadow.map) {
+      dirLight.shadow.map.dispose();
+      dirLight.shadow.map = null;
+    }
+    document.querySelectorAll('.quality-btn').forEach(b => b.classList.toggle('active', b.dataset.quality === q));
+  }
+  // 依螢幕解析度與硬體執行緒自動預設
+  const autoQ = (window.devicePixelRatio > 2 && (navigator.hardwareConcurrency || 4) <= 4) ? 'medium' : 'high';
+  applyQuality(autoQ);
+  document.querySelectorAll('.quality-btn').forEach(btn => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
+
+  // ==========================================
+  // 3. 大氣著色器天空穹頂、星辰與極光慶典著色器
+  // ==========================================
+  const skyUniforms = {
+    topColor:    { value: new THREE.Color(0x040615) },
+    midColor:    { value: new THREE.Color(0x161242) },
+    bottomColor: { value: new THREE.Color(0x0c2448) },
+    uTime:       { value: 0 },
+    uAurora:     { value: 0.0 }
+  };
+
+  const skyGeo = new THREE.SphereGeometry(460, 32, 24);
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vWorldPosition;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPosition = worldPosition.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 bottomColor;
+      uniform float uTime;
+      uniform float uAurora;
+      varying vec3 vWorldPosition;
+      void main() {
+        vec3 dir = normalize(vWorldPosition);
+        float h = dir.y;
+        vec3 col = mix(bottomColor, midColor, smoothstep(-0.15, 0.25, h));
+        col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+        float wave = sin(vWorldPosition.x * 0.012 + uTime * 0.25) * cos(vWorldPosition.z * 0.012 - uTime * 0.2);
+        col += vec3(0.05, 0.08, 0.16) * max(0.0, wave) * smoothstep(0.0, 0.6, h);
+
+        // 全成就解鎖：全穹頂極光光幕
+        if (uAurora > 0.01 && h > 0.02) {
+          float curtain1 = sin(dir.x * 9.0 + dir.z * 5.0 + uTime * 1.4) * cos(dir.z * 7.0 - uTime * 0.9);
+          float curtain2 = sin(dir.x * 14.0 - uTime * 1.8) * 0.5 + 0.5;
+          float band = smoothstep(0.15, 0.85, curtain1 * 0.5 + 0.5) * smoothstep(0.02, 0.35, h) * smoothstep(0.95, 0.35, h);
+          vec3 auroraCol = mix(vec3(0.1, 0.95, 0.75), vec3(0.75, 0.35, 1.0), curtain2);
+          col += auroraCol * band * uAurora * 0.72;
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  const starCount = 1400;
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(starCount * 3);
+  const starColors = new Float32Array(starCount * 3);
+  const palette = [new THREE.Color(0x38bdf8), new THREE.Color(0xc084fc), new THREE.Color(0xe0f2fe), new THREE.Color(0xf472b6)];
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(Math.random() * 0.92 + 0.08);
+    const r = 360 + Math.random() * 70;
+    starPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = r * Math.cos(phi) - 20;
+    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    const c = palette[i % palette.length];
+    starColors[i * 3] = c.r; starColors[i * 3 + 1] = c.g; starColors[i * 3 + 2] = c.b;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  const starMat = new THREE.PointsMaterial({ size: 2.2, vertexColors: true, transparent: true, opacity: 0.85, fog: false });
+  scene.add(new THREE.Points(starGeo, starMat));
+
+  const skyPresets = {
+    cyberNight: { top: 0x040615, mid: 0x161242, bottom: 0x0c2448, fog: 0x090d26, hemiSky: 0x6366f1, dirCol: 0x93c5fd, dirInt: 1.35, starOp: 0.88 },
+    neonDusk:   { top: 0x140826, mid: 0x4c1d95, bottom: 0xbe185d, fog: 0x26103d, hemiSky: 0xf472b6, dirCol: 0xfdba74, dirInt: 1.5,  starOp: 0.55 },
+    dawnMatrix: { top: 0x082f49, mid: 0x0284c7, bottom: 0x38bdf8, fog: 0x0c4a6e, hemiSky: 0xbae6fd, dirCol: 0xfef08a, dirInt: 1.65, starOp: 0.2  }
+  };
+
+  function setSkyPreset(key) {
+    const p = skyPresets[key];
+    if (!p) return;
+    skyUniforms.topColor.value.setHex(p.top);
+    skyUniforms.midColor.value.setHex(p.mid);
+    skyUniforms.bottomColor.value.setHex(p.bottom);
+    scene.fog.color.setHex(p.fog);
+    hemiLight.color.setHex(p.hemiSky);
+    dirLight.color.setHex(p.dirCol);
+    dirLight.intensity = p.dirInt;
+    starMat.opacity = p.starOp;
+    document.querySelectorAll('.sky-btn').forEach(b => b.classList.toggle('active', b.dataset.sky === key));
+  }
+  document.querySelectorAll('.sky-btn').forEach(btn => btn.addEventListener('click', () => setSkyPreset(btn.dataset.sky)));
+
+  // ==========================================
+  // 4. 高解析度程式繪製 Canvas 貼圖與地形高度
+  // ==========================================
+  function createCyberGroundTexture(baseColor, gridColor, accentColor) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4500; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    }
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    const step = 64;
+    for (let x = 0; x <= 512; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+    for (let y = 0; y <= 512; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
+    ctx.fillStyle = accentColor;
+    for (let x = step; x < 512; x += step * 2) {
+      for (let y = step; y < 512; y += step * 2) {
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(8, 8);
+    return tex;
+  }
+
+  const mainGroundTex = createCyberGroundTexture('#141c3a', 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.55)');
+  const satATex = createCyberGroundTexture('#13243b', 'rgba(34, 211, 238, 0.18)', 'rgba(34, 211, 238, 0.65)');
+  const satBTex = createCyberGroundTexture('#22163b', 'rgba(192, 132, 252, 0.18)', 'rgba(232, 121, 249, 0.65)');
+  const satCTex = createCyberGroundTexture('#162040', 'rgba(96, 165, 250, 0.18)', 'rgba(129, 140, 248, 0.65)');
+
+  const MAIN_RADIUS = 56;
+  function getMainIslandHeight(x, z) {
+    const r = Math.hypot(x, z);
+    if (r > MAIN_RADIUS) return -999;
+    const slopeT = THREE.MathUtils.clamp((46 - z) / 76, 0, 1);
+    let h = 2.0 + Math.pow(slopeT, 1.25) * 28.5;
+    const summitDist = Math.hypot(x, z + 24);
+    if (summitDist < 18) {
+      const tSum = THREE.MathUtils.smoothstep(18 - summitDist, 0, 12);
+      h = THREE.MathUtils.lerp(h, 32.5, tSum * 0.92);
+    }
+    const u1Dist = Math.hypot(x + 12, z - 24);
+    if (u1Dist < 11) h = THREE.MathUtils.lerp(h, 8.2, (1 - u1Dist / 11) * 0.85);
+    const u2Dist = Math.hypot(x - 14, z + 2);
+    if (u2Dist < 11) h = THREE.MathUtils.lerp(h, 19.5, (1 - u2Dist / 11) * 0.85);
+    const canyonFactor = Math.exp(-((z - 8) ** 2) / 14) * Math.exp(-(x ** 2) / 280);
+    h -= canyonFactor * 4.2;
+    h -= THREE.MathUtils.smoothstep(r, MAIN_RADIUS - 7, MAIN_RADIUS) * 2.5;
+    return h;
+  }
+
+  const satelliteIslands = [
+    { id: 'unit3', name: '衛星島 A・CSS3 彈性花園', x: 118, y: 24, z: 22, radius: 22, tex: satATex },
+    { id: 'unit4', name: '衛星島 B・JS 動態齒輪塔', x: 0, y: 38, z: -124, radius: 23, tex: satBTex },
+    { id: 'unit5', name: '衛星島 C・雲端部署燈塔', x: -122, y: 48, z: -15, radius: 22, tex: satCTex }
+  ];
+
+  // ==========================================
+  // 5. 建構浮空島、建築、淨空植栽與生態光影
+  // ==========================================
+  function buildFloatingIslandMesh(radius, heightFn, topMat, rockColor, undersideDepth) {
+    const group = new THREE.Group();
+    const topGeo = new THREE.CylinderGeometry(radius, radius, 1.5, 72, 64, false);
+    const pos = topGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const surfaceY = heightFn(pos.getX(i), pos.getZ(i));
+      pos.setY(i, pos.getY(i) > 0 ? surfaceY : surfaceY - 1.6);
+    }
+    topGeo.computeVertexNormals();
+    const topMesh = new THREE.Mesh(topGeo, topMat);
+    topMesh.receiveShadow = true; topMesh.castShadow = true;
+    group.add(topMesh);
+
+    const coneGeo = new THREE.ConeGeometry(radius * 0.98, undersideDepth, 24, 6);
+    coneGeo.rotateX(Math.PI);
+    const cPos = coneGeo.attributes.position;
+    for (let i = 0; i < cPos.count; i++) {
+      const cx = cPos.getX(i), cz = cPos.getZ(i);
+      const distRatio = Math.hypot(cx, cz) / radius;
+      if (distRatio > 0.1) {
+        const noise = Math.sin(cx * 0.25) * Math.cos(cz * 0.25) * 2.4 * distRatio;
+        cPos.setX(i, cx + noise); cPos.setZ(i, cz - noise);
+      }
+    }
+    coneGeo.computeVertexNormals();
+    const coneMesh = new THREE.Mesh(coneGeo, new THREE.MeshStandardMaterial({ color: rockColor, roughness: 0.85, metalness: 0.25, flatShading: true }));
+    coneMesh.position.y = -undersideDepth * 0.5 + 1.2;
+    group.add(coneMesh);
+
+    const ringGeo = new THREE.TorusGeometry(radius * 0.55, 0.28, 8, 48);
+    ringGeo.rotateX(Math.PI / 2);
+    const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+    ringMesh.position.y = -undersideDepth * 0.55;
+    group.add(ringMesh);
+    return group;
+  }
+
+  scene.add(buildFloatingIslandMesh(MAIN_RADIUS, getMainIslandHeight, new THREE.MeshStandardMaterial({ map: mainGroundTex, roughness: 0.75, metalness: 0.15 }), 0x161b33, 46));
+  satelliteIslands.forEach(sat => {
+    const satMesh = buildFloatingIslandMesh(
+      sat.radius,
+      (lx, lz) => 1.2 - THREE.MathUtils.smoothstep(Math.hypot(lx, lz), sat.radius - 4, sat.radius) * 1.2,
+      new THREE.MeshStandardMaterial({ map: sat.tex, roughness: 0.7, metalness: 0.2 }), 0x1a1f3c, 26
+    );
+    satMesh.position.set(sat.x, sat.y, sat.z);
+    scene.add(satMesh);
+  });
+
+  const cylinderColliders = []; // { x, z, radius, topY, walkable }
+  const boxColliders = [];      // { minX, maxX, minZ, maxZ, topY, walkable }
+
+  (function buildWorldArchitecture() {
+    const gate = new THREE.Group();
+    gate.position.set(0, getMainIslandHeight(0, 43), 43);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    [-4.2, 4.2].forEach(px => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.5, 0.9), pillarMat);
+      p.position.set(px, 4.25, 0); p.castShadow = true; gate.add(p);
+      boxColliders.push({ minX: px - 0.65, maxX: px + 0.65, minZ: 43 - 0.65, maxZ: 43 + 0.65, topY: getMainIslandHeight(0, 43) + 8.5, walkable: false });
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.6, 0.96), neonMat);
+      strip.position.set(px, 4.25, 0); gate.add(strip);
+    });
+    const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.85, 1.3), pillarMat);
+    lintel1.position.set(0, 8.2, 0); gate.add(lintel1);
+    const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 1.0), neonMat);
+    lintel2.position.set(0, 7.1, 0); gate.add(lintel2);
+    scene.add(gate);
+  })();
+
+  const bridgeBounds = { minX: -3.2, maxX: 3.2, minZ: 3.5, maxZ: 12.5 };
+  function getBridgeHeight(z) {
+    const t = (z - bridgeBounds.minZ) / (bridgeBounds.maxZ - bridgeBounds.minZ);
+    return THREE.MathUtils.lerp(getMainIslandHeight(0, bridgeBounds.maxZ), getMainIslandHeight(0, bridgeBounds.minZ), 1 - t) + Math.sin(t * Math.PI) * 1.65;
+  }
+
+  (function buildBridgeAndWater() {
+    const bridgeGroup = new THREE.Group();
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+    const railMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    for (let i = 0; i <= 16; i++) {
+      const z = THREE.MathUtils.lerp(bridgeBounds.minZ, bridgeBounds.maxZ, i / 16);
+      const y = getBridgeHeight(z);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.35, 0.65), deckMat);
+      plank.position.set(0, y - 0.15, z); plank.receiveShadow = true; bridgeGroup.add(plank);
+      if (i % 4 === 0) {
+        [-2.8, 2.8].forEach(rx => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.3, 8), railMat);
+          post.position.set(rx, y + 0.65, z); bridgeGroup.add(post);
+        });
+      }
+    }
+    scene.add(bridgeGroup);
+  })();
+
+  const waterPool = { x: 0, z: 8, radiusX: 18, radiusZ: 3.6, y: getMainIslandHeight(0, 8) + 0.55 };
+  const waterMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(waterPool.radiusX * 2, waterPool.radiusZ * 2),
+    new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.38, side: THREE.DoubleSide })
+  );
+  waterMesh.rotation.x = -Math.PI / 2;
+  waterMesh.position.set(waterPool.x, waterPool.y, waterPool.z);
+  scene.add(waterMesh);
+
+  let armillaryRings = [], treeCanopies = [];
+  (function buildLandmarksAndTrees() {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.8 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.35, flatShading: true });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x6b21a8, emissiveIntensity: 0.35, flatShading: true });
+    // 淨空主島單元 1 (-8, 29)、單元 2 (10, 4) 與山頂前方視線走廊
+    [
+      [-26, 32, 1.2], [26, 32, 1.25], [-29, 16, 1.3], [29, 16, 1.3],
+      [-33, -2, 1.25], [33, -6, 1.3], [-29, -22, 1.2], [29, -24, 1.2],
+      [-16, 39, 1.05], [16, 39, 1.05]
+    ].forEach(([tx, tz, scale], idx) => {
+      const tree = new THREE.Group();
+      tree.position.set(tx, getMainIslandHeight(tx, tz), tz);
+      tree.scale.setScalar(scale);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.65, 5.2, 7), trunkMat);
+      trunk.position.y = 2.6; trunk.castShadow = true; tree.add(trunk);
+      cylinderColliders.push({ x: tx, z: tz, radius: 0.75 * scale, topY: getMainIslandHeight(tx, tz) + 5.2 * scale, walkable: false });
+      const mat = idx % 2 === 0 ? leafMat1 : leafMat2;
+      const c1Mat = mat.clone(); c1Mat.transparent = true;
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), c1Mat);
+      c1.position.y = 6.2; c1.castShadow = true; tree.add(c1); treeCanopies.push(c1);
+      const c2Mat = mat.clone(); c2Mat.transparent = true;
+      const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 0), c2Mat);
+      c2.position.set(1.1, 7.8, 0.6); tree.add(c2); treeCanopies.push(c2);
+      scene.add(tree);
+    });
+
+    // 單元 1 工坊
+    const u1 = new THREE.Group();
+    u1.position.set(-12, getMainIslandHeight(-12, 24), 24);
+    const base1 = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.6, 7.0), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.4 }));
+    base1.position.y = 2.3; base1.castShadow = true; base1.receiveShadow = true; u1.add(base1);
+    boxColliders.push({ minX: -12 - 4.4, maxX: -12 + 4.4, minZ: 24 - 3.6, maxZ: 24 + 3.6, topY: getMainIslandHeight(-12, 24) + 4.6, walkable: true });
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.6, 0.25), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, transparent: true, opacity: 0.78 }));
+    screen.position.set(0, 6.4, 0); u1.add(screen);
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.12, 12, 32), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+    torus.position.set(2.4, 6.4, 0.3); u1.add(torus);
+    scene.add(u1);
+
+    // 單元 2 神殿
+    const u2 = new THREE.Group();
+    u2.position.set(14, getMainIslandHeight(14, -2), -2);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.55, roughness: 0.3 });
+    const u2BaseY = getMainIslandHeight(14, -2);
+    for (let i = 0; i < 3; i++) {
+      const w = 10 - i * 1.4, d = 8.5 - i * 1.2;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), stoneMat);
+      step.position.y = 0.27 + i * 0.55; step.receiveShadow = true; u2.add(step);
+      boxColliders.push({ minX: 14 - w / 2, maxX: 14 + w / 2, minZ: -2 - d / 2, maxZ: -2 + d / 2, topY: u2BaseY + (i + 1) * 0.55, walkable: true });
+    }
+    [[-3.2, -2.4], [3.2, -2.4], [-3.2, 2.4], [3.2, 2.4]].forEach(([px, pz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 5.2, 12), stoneMat);
+      col.position.set(px, 4.2, pz); col.castShadow = true; u2.add(col);
+      cylinderColliders.push({ x: 14 + px, z: -2 + pz, radius: 0.65, topY: u2BaseY + 6.8, walkable: false });
+    });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.8, 4), stoneMat);
+    roof.rotation.y = Math.PI / 4; roof.position.y = 8.1; u2.add(roof);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0x818cf8 }));
+    crystal.position.y = 4.5; u2.add(crystal);
+    scene.add(u2);
+
+    // 山頂全端星象儀
+    const monument = new THREE.Group();
+    const monBaseY = getMainIslandHeight(0, -25);
+    monument.position.set(0, monBaseY, -25);
+    const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.28 });
+    const stepNeonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    // 延伸底座裙邊深入地面 -6.0，徹底包裹整個山頂斜坡，絕不懸空
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 10.5, 9.2, 28), pedMat);
+    pedestal.position.y = -1.4; pedestal.receiveShadow = true; monument.add(pedestal);
+    const outerStep = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 11.2, 6.5, 28), pedMat);
+    outerStep.position.y = -1.55; outerStep.receiveShadow = true; monument.add(outerStep);
+    cylinderColliders.push({ x: 0, z: -25, radius: 10.2, topY: monBaseY + 1.7, walkable: true });
+    cylinderColliders.push({ x: 0, z: -25, radius: 7.4, topY: monBaseY + 3.2, walkable: true });
+
+    // 正前方寬幅八級登頂階梯（從 z = -12.0 一路延伸至 z = -20.2 內圈平台頂面，無須跳躍即可直走登頂）
+    const frontGroundY = getMainIslandHeight(0, -12.0);
+    const topDeckY = monBaseY + 3.25;
+    const stairSteps = 8;
+    for (let s = 0; s < stairSteps; s++) {
+      const t = (s + 1) / stairSteps;
+      const sz = THREE.MathUtils.lerp(-12.0, -20.2, t);
+      const sy = THREE.MathUtils.lerp(frontGroundY, topDeckY, t);
+      const stairMesh = new THREE.Mesh(new THREE.BoxGeometry(6.0, 5.2, 1.5), pedMat);
+      stairMesh.position.set(0, sy - monBaseY - 2.6, sz - (-25));
+      stairMesh.receiveShadow = true;
+      monument.add(stairMesh);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(6.05, 0.09, 0.14), stepNeonMat);
+      trim.position.set(0, sy - monBaseY + 0.03, sz - (-25) + 0.72);
+      monument.add(trim);
+
+      boxColliders.push({
+        minX: -3.1, maxX: 3.1,
+        minZ: sz - 0.9, maxZ: sz + 0.9,
+        topY: sy, walkable: true
+      });
+    }
+    [0x38bdf8, 0xc084fc, 0xf472b6].forEach((col, i) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(11.5 - i * 2.4, 0.35, 16, 64), new THREE.MeshBasicMaterial({ color: col }));
+      ring.position.y = 18; ring.rotation.set(i * 0.6, i * 0.8, 0); monument.add(ring); armillaryRings.push(ring);
+    });
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 1), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, wireframe: true }));
+    core.position.y = 18; monument.add(core); armillaryRings.push(core);
+    scene.add(monument);
+
+    // 衛星島地標
+    const satA = satelliteIslands[0];
+    const gridGroup = new THREE.Group();
+    gridGroup.position.set(satA.x, satA.y + 1.2, satA.z - 4);
+    for (let gx = -1; gx <= 1; gx++) {
+      for (let gy = 0; gy <= 2; gy++) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: (gx + gy) % 2 === 0 ? 0x06b6d4 : 0x3b82f6, emissive: 0x0891b2, emissiveIntensity: 0.35 }));
+        box.position.set(gx * 2.2, gy * 2.2 + 2, 0); gridGroup.add(box);
+      }
+    }
+    scene.add(gridGroup);
+
+    boxColliders.push({ minX: satA.x - 3.2, maxX: satA.x + 3.2, minZ: satA.z - 5.0, maxZ: satA.z - 3.0, topY: satA.y + 8.5, walkable: false });
+
+    const satB = satelliteIslands[1];
+    const gearTower = new THREE.Group();
+    gearTower.position.set(satB.x, satB.y + 1.2, satB.z - 5);
+    const towerCore = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 14, 12), new THREE.MeshStandardMaterial({ color: 0x2e1065, metalness: 0.7, roughness: 0.25 }));
+    towerCore.position.y = 7; gearTower.add(towerCore);
+    cylinderColliders.push({ x: satB.x, z: satB.z - 5, radius: 3.4, topY: satB.y + 15.2, walkable: false });
+    const gearRing = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.55, 8, 16), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+    gearRing.position.y = 11; gearTower.add(gearRing); armillaryRings.push(gearRing);
+    scene.add(gearTower);
+
+    const satC = satelliteIslands[2];
+    const lighthouse = new THREE.Group();
+    lighthouse.position.set(satC.x, satC.y + 1.2, satC.z - 4);
+    const lhBody = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 3.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 }));
+    lhBody.position.y = 8; lighthouse.add(lhBody);
+    cylinderColliders.push({ x: satC.x, z: satC.z - 4, radius: 3.2, topY: satC.y + 17.2, walkable: false });
+    const beaconTop = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    beaconTop.position.y = 17.2; lighthouse.add(beaconTop);
+    scene.add(lighthouse);
+  })();
+
+  // ==========================================
+  // 6. 階段 D 核心：5 座互動信標、5 位現代職業人偶 NPC 與 5 枚客製知識信物
+  // ==========================================
+  const curriculumUnits = [
+    {
+      id: 'unit1',
+      num: '1',
+      zoneName: '主島・UI/UX 設計工坊',
+      unitTag: 'UNIT 01 ・ UI/UX DESIGN & FIGMA SYSTEM',
+      title: '響應式介面設計與 Figma 元件系統',
+      role: '導師：Linus 陳・資深產品 UI/UX 設計師',
+      beaconPos: new THREE.Vector3(-8, getMainIslandHeight(-8, 29), 29),
+      npcPos: new THREE.Vector3(-6.2, getMainIslandHeight(-6.2, 28.5), 28.5),
+      color: 0x38bdf8,
+      suitColor: 0x0284c7,
+      propType: 'palette',
+      concept: '現代網頁設計不再從零畫線框，而是建立一套可擴充的 <code>Design Token</code>（色彩、字階、間距變數）與 <code>Auto Layout</code> 自動佈局元件，確保從 375px 手機到 1440px 桌機皆維持一致的視覺節奏與資訊層級。',
+      industry: '業界交付標準要求設計師在 Figma 中定義 <code>Component Variants</code>（按鈕預設、Hover、Disabled 狀態）與無障礙色彩對比度（WCAG AA 級 4.5:1 以上），讓前端工程師能直接檢視 CSS 屬性無縫切版。',
+      practice: '實作任務：為個人作品集網站建立一套包含「深色／淺色雙主題變數、三段式響應斷點卡片與導覽列原型」的 Figma 設計系統，並輸出完整設計規範文件。'
+    },
+    {
+      id: 'unit2',
+      num: '2',
+      zoneName: '主島・HTML5 代碼神殿',
+      unitTag: 'UNIT 02 ・ SEMANTIC HTML5 & ACCESSIBILITY',
+      title: '語意化 HTML5 架構與 SEO 無障礙標準',
+      role: '導師：Elena 林・前端架構師',
+      beaconPos: new THREE.Vector3(10, getMainIslandHeight(10, 4), 4),
+      npcPos: new THREE.Vector3(11.8, getMainIslandHeight(11.8, 3.8), 3.8),
+      color: 0x818cf8,
+      suitColor: 0x4f46e5,
+      propType: 'blueprint',
+      concept: '拋棄滿頁 <code>&lt;div&gt;</code> 堆疊！正確運用 <code>&lt;header&gt;</code>、<code>&lt;main&gt;</code>、<code>&lt;article&gt;</code>、<code>&lt;section&gt;</code> 與 <code>&lt;nav&gt;</code> 賦予網頁清晰骨架，讓搜尋引擎爬蟲與螢幕閱讀器精準理解內容權重。',
+      industry: '企業級網站上線前必須通過 <code>Lighthouse Accessibility & SEO</code> 95 分以上檢測，包含表單 <code>&lt;label&gt;</code> 關聯、圖片 <code>alt</code> 描述、鍵盤 <code>Tab</code> 焦點順序以及 Open Graph 社群分享標籤設定。',
+      practice: '實作任務：將一份純文字課程簡章重構為零警告的語意化 HTML5 頁面，搭配結構化 JSON-LD 資料標記，實測螢幕閱讀器導覽流暢度。'
+    },
+    {
+      id: 'unit3',
+      num: '3',
+      zoneName: '衛星島 A・CSS3 彈性花園',
+      unitTag: 'UNIT 03 ・ MODERN CSS3, FLEXBOX & GRID',
+      title: 'CSS3 Grid／Flexbox 響應式排版與微交互動效',
+      role: '導師：Chloe 吳・視覺樣式工程師',
+      beaconPos: new THREE.Vector3(118, 25.2, 22),
+      npcPos: new THREE.Vector3(119.8, 25.2, 22.4),
+      color: 0x22d3ee,
+      suitColor: 0x0891b2,
+      propType: 'gridFrame',
+      concept: '掌握 <code>Flexbox</code> 一維軸線對齊與 <code>CSS Grid</code> 二維網格佈局，結合 <code>clamp()</code> 流體字級與 <code>min() / max()</code> 函數，無需撰寫繁瑣媒體查詢即可打造自適應任何螢幕的優雅版面。',
+      industry: '現代團隊廣泛採用 CSS 自訂變數（<code>--primary-color</code>）管理主題色，並僅針對 GPU 加速屬性（<code>transform</code> 與 <code>opacity</code>）製作 60fps 順滑過場動畫，避免觸發重排（Reflow）效能瓶頸。',
+      practice: '實作任務：使用純 CSS Grid 打造類似 Bento Box（便當盒）風格的 RWD 作品集展示牆，加入毛玻璃（<code>backdrop-filter</code>）卡片與懸浮微光互動效果。'
+    },
+    {
+      id: 'unit4',
+      num: '4',
+      zoneName: '衛星島 B・JS 動態齒輪塔',
+      unitTag: 'UNIT 04 ・ ES6+ JAVASCRIPT & ASYNC API',
+      title: 'ES6+ 互動邏輯、DOM 操控與非同步資料串接',
+      role: '導師：Marcus 趙・全端互動開發工程師',
+      beaconPos: new THREE.Vector3(0, 39.2, -124),
+      npcPos: new THREE.Vector3(1.8, 39.2, -123.5),
+      color: 0xe879f9,
+      suitColor: 0x9333ea,
+      propType: 'laptop',
+      concept: '透過 ES6+ 解構賦值、箭頭函式與模組化（<code>ES Modules</code>）組織商業邏輯；運用事件委派（Event Delegation）高效監聽使用者操作，並以 <code>async / await</code> 搭配 <code>fetch()</code> 串接即時 RESTful API。',
+      industry: '實戰開發必須妥善處理非同步狀態的三種情境：載入中骨架屏（Loading Skeleton）、成功資料渲染，以及網路異常 <code>try / catch</code> 錯誤降級提示，確保產品在弱網環境下依然穩定可用。',
+      practice: '實作任務：開發一個「即時技術職缺與薪資趨勢儀表板」，串接公開 API 並實作關鍵字即時篩選、分頁切換與 <code>localStorage</code> 收藏清單功能。'
+    },
+    {
+      id: 'unit5',
+      num: '5',
+      zoneName: '衛星島 C・雲端部署燈塔',
+      unitTag: 'UNIT 05 ・ GIT WORKFLOW, CI/CD & WEB VITALS',
+      title: 'Git 版控協作、自動化部署與 Core Web Vitals 優化',
+      role: '導師：David 許・網站可靠性與維運工程師',
+      beaconPos: new THREE.Vector3(-122, 49.2, -15),
+      npcPos: new THREE.Vector3(-120.2, 49.2, -14.5),
+      color: 0x6366f1,
+      suitColor: 0x3730a3,
+      propType: 'serverNode',
+      concept: '從本地開發走向全球上線！建立 <code>Git Feature Branch</code> 分支開發與 Pull Request 程式碼審查習慣，透過 GitHub Actions 串接 Vercel 或 Cloudflare Pages 實現推送即自動建置部署（CI/CD）。',
+      industry: '轉職面試官極度看重網站核心效能指標（<code>Core Web Vitals</code>）：透過 WebP/AVIF 圖片壓縮、路由懶載入（Lazy Loading）與 CDN 快取策略，將首屏載入時間（LCP）壓縮至 1.5 秒內。',
+      practice: '實作任務：將前四單元的成果整合為完整響應式網站，設定 GitHub 自動部署流水線與自訂網域 HTTPS，並附上 Lighthouse 滿分效能調校前後對比報告。'
+    }
+  ];
+
+  // 建構立體現代職業人偶 NPC（含頭部、五官、髮型、職業外套、擺動雙臂、雙腿與專屬科技配件）
+  function buildModernMentorNPC(unit) {
+    const npc = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: unit.suitColor, roughness: 0.4, metalness: 0.25 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: unit.color });
+
+    // 頭部與髮型
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 18), skinMat);
+    head.position.y = 1.66; head.castShadow = true; npc.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+    hair.position.y = 1.69; npc.add(hair);
+
+    // 護目鏡 / 眼鏡框（現代科技專家造型）
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.14), neonMat);
+    visor.position.set(0, 1.65, 0.32); npc.add(visor);
+
+    // 軀幹與領帶／識別證掛繩
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.30, 0.72, 14), suitMat);
+    torso.position.y = 1.02; torso.castShadow = true; npc.add(torso);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.04), neonMat);
+    badge.position.set(0.12, 1.12, 0.28); npc.add(badge);
+
+    // 雙臂與雙腿
+    const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 10), suitMat);
+    lArm.position.set(-0.34, 1.04, 0); npc.add(lArm);
+    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 10), suitMat);
+    rArm.position.set(0.34, 1.04, 0.12); rArm.rotation.x = -0.45; npc.add(rArm);
+
+    const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.58, 10), pantsMat);
+    lLeg.position.set(-0.13, 0.36, 0); npc.add(lLeg);
+    const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.58, 10), pantsMat);
+    rLeg.position.set(0.13, 0.36, 0); npc.add(rLeg);
+
+    // 依角色配發專屬職業配件
+    const propGroup = new THREE.Group();
+    propGroup.position.set(0.38, 0.92, 0.34);
+    if (unit.propType === 'palette') {
+      const board = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 16), neonMat);
+      board.rotation.x = Math.PI / 3; propGroup.add(board);
+    } else if (unit.propType === 'blueprint') {
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.48, 12), neonMat);
+      scroll.rotation.z = 0.4; propGroup.add(scroll);
+    } else if (unit.propType === 'gridFrame') {
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 4), neonMat);
+      propGroup.add(frame);
+    } else if (unit.propType === 'laptop') {
+      const lap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.04), neonMat);
+      lap.rotation.x = -0.3; propGroup.add(lap);
+    } else {
+      const cube = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), neonMat);
+      propGroup.add(cube);
+    }
+    npc.add(propGroup);
+
+    // 頭頂任務驚嘆號／完成勾選浮標
+    const marker = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    marker.position.y = 2.38;
+    npc.add(marker);
+
+    npc.position.copy(unit.npcPos);
+    scene.add(npc);
+    cylinderColliders.push({ x: unit.npcPos.x, z: unit.npcPos.z, radius: 0.65, topY: unit.npcPos.y + 2.2, walkable: false });
+    return { group: npc, lArm, rArm, marker, propGroup };
+  }
+
+  // 建構 5 座互動信標與 NPC
+  const beaconObjects = [];
+  curriculumUnits.forEach(unit => {
+    const bGroup = new THREE.Group();
+    bGroup.position.copy(unit.beaconPos);
+
+    // 基座與能量環
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.45, 0.45, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 })
+    );
+    base.position.y = 0.22; base.receiveShadow = true; bGroup.add(base);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.25, 0.08, 10, 32),
+      new THREE.MeshBasicMaterial({ color: unit.color })
+    );
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.5; bGroup.add(ring);
+
+    // 半透明加色信標光柱（未點亮時微弱，點亮後明亮擴張）
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: unit.color, transparent: true, opacity: 0.16,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.65, 48, 20, 1, true), beamMat);
+    beam.position.y = 24; bGroup.add(beam);
+
+    scene.add(bGroup);
+    const npcRig = buildModernMentorNPC(unit);
+
+    beaconObjects.push({
+      unit,
+      group: bGroup,
+      ring,
+      beam,
+      npcRig,
+      lit: false
+    });
+  });
+
+  // 山頂全端星象儀常駐光柱
+  const summitBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 2.8, 95, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  );
+  summitBeam.position.set(0, getMainIslandHeight(0, -25) + 47.5, -25);
+  scene.add(summitBeam);
+
+  // 5 枚客製「全端網頁設計知識信物」（全息代碼水晶菱體＋光環＋遠距識別光柱）
+  const collectibleConfigs = [
+    { id: 'tok1', name: 'Figma 設計令牌結晶', hint: '主島中央・全息水池木橋正上方', pos: new THREE.Vector3(0, getBridgeHeight(8) + 1.25, 8), color: 0x38bdf8 },
+    { id: 'tok2', name: 'HTML5 語意化權杖', hint: '主島最高點・山頂星象儀平台中央', pos: new THREE.Vector3(0, getMainIslandHeight(0, -25) + 4.3, -25), color: 0x818cf8 },
+    { id: 'tok3', name: 'CSS3 彈性網格菱鏡', hint: '主島東側往衛星島 A 的浮空石塊跳台中段', pos: new THREE.Vector3(74, 20.5, 15.5), color: 0x22d3ee },
+    { id: 'tok4', name: 'ES6+ 非同步核心', hint: '衛星島 B（JS 動態齒輪塔）後方懸崖邊', pos: new THREE.Vector3(0, 40.5, -134), color: 0xe879f9 },
+    { id: 'tok5', name: 'CI/CD 雲端光稜', hint: '衛星島 C（雲端部署燈塔）後方觀景台', pos: new THREE.Vector3(-122, 50.5, -24), color: 0x34d399 }
+  ];
+
+  const collectibles = collectibleConfigs.map(cfg => {
+    const g = new THREE.Group();
+    g.position.copy(cfg.pos);
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.82, 0),
+      new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.15 })
+    );
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.25, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+    );
+    halo.rotation.x = Math.PI / 3;
+    // 新增遠距離高空定位光柱，讓玩家遠遠就能看見信物位置
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.65, 28, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    pillar.position.y = 14;
+    g.add(core, halo, pillar);
+    scene.add(g);
+    return { ...cfg, group: g, core, halo, pillar, collected: false, baseY: cfg.pos.y };
+  });
+
+  // ==========================================
+  // 7. 生態光影生物、跳台、風圈與遠景山水
+  // ==========================================
+  const cyberBirds = [];
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+  for (let i = 0; i < 16; i++) {
+    const bird = new THREE.Group();
+    const lw = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0.2), new THREE.Vector3(-0.9,0.1,-0.1), new THREE.Vector3(0,0,-0.3)]), birdMat);
+    const rw = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0.2), new THREE.Vector3(0.9,0.1,-0.1), new THREE.Vector3(0,0,-0.3)]), birdMat);
+    bird.add(lw, rw); scene.add(bird);
+    cyberBirds.push({
+      group: bird, leftWing: lw, rightWing: rw,
+      centerX: (i % 4 === 1 ? 118 : (i % 4 === 2 ? -122 : 0)),
+      centerZ: (i % 4 === 0 ? -10 : (i % 4 === 1 ? 22 : (i % 4 === 2 ? -15 : -124))),
+      baseY: 42 + (i % 5) * 6, radius: 18 + (i % 6) * 4, speed: 0.35 + (i % 4) * 0.08,
+      angle: (i / 16) * Math.PI * 2, flapPhase: i * 1.1
+    });
+  }
+
+  const skyJellyfish = [];
+  const domeMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
+  for (let i = 0; i < 12; i++) {
+    const jf = new THREE.Group();
+    jf.add(new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat));
+    const ang = (i / 12) * Math.PI * 2, dist = 68 + (i % 3) * 22;
+    jf.position.set(Math.cos(ang) * dist, 12 + (i % 4) * 9, Math.sin(ang) * dist);
+    scene.add(jf);
+    skyJellyfish.push({ mesh: jf, baseY: jf.position.y, phase: i * 0.9 });
+  }
+
+  const ambientCount = 420;
+  const ambientGeo = new THREE.BufferGeometry();
+  const ambientPositions = new Float32Array(ambientCount * 3);
+  const ambientSpeeds = new Float32Array(ambientCount);
+  for (let i = 0; i < ambientCount; i++) {
+    ambientPositions[i * 3] = (Math.random() - 0.5) * 320;
+    ambientPositions[i * 3 + 1] = Math.random() * 90 - 10;
+    ambientPositions[i * 3 + 2] = (Math.random() - 0.5) * 320;
+    ambientSpeeds[i] = 1.8 + Math.random() * 2.5;
+  }
+  ambientGeo.setAttribute('position', new THREE.BufferAttribute(ambientPositions, 3));
+  scene.add(new THREE.Points(ambientGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.85, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })));
+
+  // 程式碼流星雨慶典粒子系統（全成就解鎖時啟動）
+  const meteorCount = 70;
+  const meteorMeshes = [];
+  for (let i = 0; i < meteorCount; i++) {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.28, 8.5, 6),
+      new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0x38bdf8 : (i % 3 === 1 ? 0x34d399 : 0xe879f9),
+        transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending
+      })
+    );
+    m.rotation.z = 0.55;
+    m.rotation.x = 0.25;
+    m.visible = false;
+    scene.add(m);
+    meteorMeshes.push({
+      mesh: m,
+      x: (Math.random() - 0.5) * 340,
+      y: 95 + Math.random() * 140,
+      z: (Math.random() - 0.5) * 340,
+      speed: 45 + Math.random() * 35
+    });
+  }
+
+  const steppingStones = [];
+  const startStone = new THREE.Vector3(52, 13.5, 11), endStone = new THREE.Vector3(96, 25.0, 20);
+  const stoneCount = Math.floor(startStone.distanceTo(endStone) / 3.35);
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x0284c7, emissiveIntensity: 0.3, roughness: 0.5 });
+  for (let i = 1; i <= stoneCount; i++) {
+    const t = i / (stoneCount + 1);
+    const pos = new THREE.Vector3().lerpVectors(startStone, endStone, t);
+    pos.z += Math.sin(t * Math.PI * 2) * 1.4;
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.35, 0.65, 8), stoneMat);
+    mesh.position.copy(pos); mesh.receiveShadow = true; scene.add(mesh);
+    steppingStones.push({ mesh, baseY: pos.y, x: pos.x, z: pos.z, radius: 1.75, phase: i * 0.7 });
+  }
+
+  const boostRings = [];
+  [
+    { pos: new THREE.Vector3(0, 37, -56), dir: new THREE.Vector3(0, 0.22, -1).normalize(), color: 0xd946ef },
+    { pos: new THREE.Vector3(0, 42, -84), dir: new THREE.Vector3(0, 0.12, -1).normalize(), color: 0xd946ef },
+    { pos: new THREE.Vector3(-36, 44, -98), dir: new THREE.Vector3(-0.72, 0.25, 0.65).normalize(), color: 0x38bdf8 },
+    { pos: new THREE.Vector3(-76, 51, -58), dir: new THREE.Vector3(-0.72, 0.15, 0.65).normalize(), color: 0x38bdf8 },
+    { pos: new THREE.Vector3(-82, 42, 4), dir: new THREE.Vector3(0.95, 0.05, 0.25).normalize(), color: 0x818cf8 }
+  ].forEach(cfg => {
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.24, 12, 36), new THREE.MeshBasicMaterial({ color: cfg.color }));
+    mesh.position.copy(cfg.pos); mesh.lookAt(cfg.pos.clone().add(cfg.dir)); scene.add(mesh);
+    boostRings.push({ mesh, pos: cfg.pos, dir: cfg.dir, cooldown: 0 });
+  });
+
+  const distantGroup = new THREE.Group();
+  [
+    { radius: 225, height: 68, count: 22, color: 0x161e42, opacity: 0.78 },
+    { radius: 255, height: 92, count: 20, color: 0x1d2352, opacity: 0.58 },
+    { radius: 285, height: 118, count: 18, color: 0x262463, opacity: 0.38 },
+    { radius: 315, height: 145, count: 16, color: 0x312370, opacity: 0.22 }
+  ].forEach((layer, lIdx) => {
+    const mat = new THREE.MeshBasicMaterial({ color: layer.color, transparent: true, opacity: layer.opacity, fog: false });
+    for (let i = 0; i < layer.count; i++) {
+      const angle = (i / layer.count) * Math.PI * 2 + lIdx * 0.35;
+      const h = layer.height * (0.7 + ((i * 37) % 10) * 0.05), w = 36 + lIdx * 10;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(w, h, 6), mat);
+      peak.position.set(Math.cos(angle) * layer.radius, -10 + lIdx * 6, Math.sin(angle) * layer.radius);
+      distantGroup.add(peak);
+      const bottomCone = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, h * 0.75, 6), mat);
+      bottomCone.rotation.x = Math.PI;
+      bottomCone.position.set(Math.cos(angle) * layer.radius, -10 + lIdx * 6 - h * 0.85, Math.sin(angle) * layer.radius);
+      distantGroup.add(bottomCone);
+    }
+  });
+  scene.add(distantGroup);
+
+  // ==========================================
+  // 8. 三頭身 Q 版主角
+  // ==========================================
+  const playerGroup = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  playerGroup.add(bodyGroup);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.6 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+  const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+  const bagMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.3, roughness: 0.5 });
+  const glowPropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 20), skinMat); head.position.y = 1.62; head.castShadow = true; bodyGroup.add(head);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.40, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat); hairCap.position.y = 1.65; bodyGroup.add(hairCap);
+  [-0.39, 0.39].forEach(ex => {
+    const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), glowPropMat);
+    earCup.rotation.z = Math.PI / 2; earCup.position.set(ex, 1.62, 0); bodyGroup.add(earCup);
+  });
+  [-0.13, 0.13].forEach(ex => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+    eye.position.set(ex, 1.60, 0.35); bodyGroup.add(eye);
+  });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.68, 14), hoodieMat); torso.position.y = 0.98; torso.castShadow = true; bodyGroup.add(torso);
+  const laptopBag = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.22), bagMat); laptopBag.position.set(0, 1.02, -0.32); laptopBag.castShadow = true; bodyGroup.add(laptopBag);
+  const bagLed = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.24), glowPropMat); bagLed.position.set(0, 1.15, -0.32); bodyGroup.add(bagLed);
+  const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.52, 10), hoodieMat); leftArm.position.set(-0.35, 1.0, 0); bodyGroup.add(leftArm);
+  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.52, 10), hoodieMat); rightArm.position.set(0.35, 1.0, 0); bodyGroup.add(rightArm);
+  const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.04), glowPropMat); tablet.position.set(0.38, 0.78, 0.18); tablet.rotation.x = -0.4; bodyGroup.add(tablet);
+  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.56, 10), pantsMat); leftLeg.position.set(-0.14, 0.36, 0); bodyGroup.add(leftLeg);
+  const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.56, 10), pantsMat); rightLeg.position.set(0.14, 0.36, 0); bodyGroup.add(rightLeg);
+
+  const gliderGroup = new THREE.Group();
+  gliderGroup.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.75), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })));
+  gliderGroup.position.set(0, 1.95, -0.15); gliderGroup.visible = false; bodyGroup.add(gliderGroup);
+  scene.add(playerGroup);
+
+  const trailParticles = [], ripples = [];
+  let trailTimer = 0, rippleTimer = 0;
+  function spawnTrailDot(pos, isSprint) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(isSprint ? 0.14 : 0.09, 6, 6),
+      new THREE.MeshBasicMaterial({ color: isSprint ? 0xe879f9 : 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    mesh.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.35, (Math.random() - 0.5) * 0.25));
+    scene.add(mesh); trailParticles.push({ mesh, life: 0.55, maxLife: 0.55 });
+  }
+  function spawnWaterRipple(x, y, z) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.25, 0.42, 24),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.05, z); scene.add(ring);
+    ripples.push({ mesh: ring, life: 0.85, maxLife: 0.85 });
+  }
+
+  // ==========================================
+  // 9. 互動對話系統、雙軌進度與極光流星雨慶典觸發
+  // ==========================================
+  let isFinaleTriggered = false;
+  let activeDialogueUnit = null;
+  let nearbyBeacon = null;
+
+  const beaconCounterEl = document.getElementById('beacon-counter');
+  const tokenCounterEl = document.getElementById('token-counter');
+  const dialogueModal = document.getElementById('dialogue-modal');
+  const interactPrompt = document.getElementById('interact-prompt');
+
+  function updateQuestProgress() {
+    const litCount = beaconObjects.filter(b => b.lit).length;
+    const tokCount = collectibles.filter(c => c.collected).length;
+    beaconCounterEl.textContent = `🗼 互動信標點亮：${litCount} / 5`;
+    tokenCounterEl.textContent = tokCount === 5 ? `💎 知識信物收集：5 / 5（已集齊）` : `💎 知識信物收集：${tokCount} / 5（點我看線索）`;
+    beaconCounterEl.classList.toggle('done', litCount === 5);
+    tokenCounterEl.classList.toggle('done', tokCount === 5);
+
+    if (litCount === 5 && tokCount === 5 && !isFinaleTriggered) {
+      isFinaleTriggered = true;
+      setSkyPreset('cyberNight');
+      skyUniforms.uAurora.value = 1.0;
+      meteorMeshes.forEach(m => { m.mesh.visible = true; });
+      SoundEngine.playFinale();
+      showToast('🎉 恭喜達成全端設計大師！夜空極光與程式碼流星雨慶典已為您點亮！', 5200);
+    }
+  }
+
+  function openUnitDialogue(beaconObj) {
+    activeDialogueUnit = beaconObj;
+    const u = beaconObj.unit;
+    document.getElementById('dlg-unit-tag').textContent = u.unitTag;
+    document.getElementById('dlg-title').textContent = u.title;
+    document.getElementById('dlg-role').textContent = u.role;
+    document.getElementById('dlg-concept').innerHTML = u.concept;
+    document.getElementById('dlg-industry').innerHTML = u.industry;
+    document.getElementById('dlg-practice').innerHTML = u.practice;
+
+    const btn = document.getElementById('dlg-complete-btn');
+    const st = document.getElementById('dlg-status');
+    if (beaconObj.lit) {
+      st.textContent = '✅ 此單元信標已點亮！可隨時複習轉職實作筆記';
+      btn.textContent = '👍 繼續探索群島';
+    } else {
+      st.textContent = '💡 閱讀完畢後點擊右側按鈕點亮本島技術信標';
+      btn.textContent = '✅ 點亮信標並完成學習';
+    }
+    dialogueModal.classList.add('open');
+  }
+
+  function closeDialogue() {
+    dialogueModal.classList.remove('open');
+    activeDialogueUnit = null;
+  }
+
+  document.getElementById('dlg-close-btn').addEventListener('click', closeDialogue);
+  dialogueModal.addEventListener('click', (e) => { if (e.target === dialogueModal) closeDialogue(); });
+
+  document.getElementById('dlg-complete-btn').addEventListener('click', () => {
+    if (activeDialogueUnit && !activeDialogueUnit.lit) {
+      activeDialogueUnit.lit = true;
+      activeDialogueUnit.beam.material.opacity = 0.42;
+      activeDialogueUnit.npcRig.marker.material.color.setHex(0x34d399);
+      const tpBtn = document.querySelector(`.tp-btn[data-target="${activeDialogueUnit.unit.id}"]`);
+      if (tpBtn) tpBtn.classList.add('lit');
+      SoundEngine.playBeaconLit();
+      showToast(`🗼 已點亮「${activeDialogueUnit.unit.zoneName}」技術信標！`);
+      updateQuestProgress();
+    }
+    closeDialogue();
+  });
+
+  tokenCounterEl.addEventListener('click', () => {
+    const remaining = collectibles.filter(c => !c.collected);
+    if (remaining.length === 0) {
+      showToast('💎 太棒了！全部 5 枚知識信物皆已收集完成！', 3200);
+      return;
+    }
+    const nextTok = remaining[0];
+    const dist = Math.round(playerState.pos.distanceTo(nextTok.group.position));
+    showToast(`🧭 下一個信物「${nextTok.name}」：${nextTok.hint}（距離 ${dist}m）`, 4500);
+  });
+
+  interactPrompt.addEventListener('click', () => {
+    if (nearbyBeacon) openUnitDialogue(nearbyBeacon);
+  });
+
+  // ==========================================
+  // 10. 電影級開場運鏡與極簡 HUD 控制
+  // ==========================================
+  let isFlyoverActive = false;
+  let flyoverProgress = 0;
+  const flyoverBar = document.getElementById('flyover-bar');
+  const flyoverCaption = document.getElementById('flyover-caption');
+
+  const flyoverWaypoints = [
+    { pos: new THREE.Vector3(0, 56, 86),   look: new THREE.Vector3(0, 18, 0),    text: '🎬 俯瞰全端網頁設計主島與山頂「全端星象儀」' },
+    { pos: new THREE.Vector3(95, 45, 55),  look: new THREE.Vector3(118, 25, 22), text: '🎨 衛星島 A・CSS3 彈性花園與響應式網格建築' },
+    { pos: new THREE.Vector3(45, 62, -95), look: new THREE.Vector3(0, 42, -124), text: '⚡ 衛星島 B・JavaScript 動態齒輪塔' },
+    { pos: new THREE.Vector3(-85, 66, -45),look: new THREE.Vector3(-122, 52, -15),text: '☁️ 衛星島 C・雲端部署燈塔與效能優化站' },
+    { pos: new THREE.Vector3(0, 14, 62),   look: new THREE.Vector3(0, 5, 43),    text: '🚀 準備降落主島代碼牌坊入口，展開學習之旅！' }
+  ];
+
+  function startFlyover() {
+    isFlyoverActive = true;
+    flyoverProgress = 0;
+    flyoverBar.style.display = 'flex';
+    controls.enabled = false;
+  }
+
+  function endFlyover() {
+    if (!isFlyoverActive) return;
+    isFlyoverActive = false;
+    flyoverBar.style.display = 'none';
+    controls.enabled = true;
+    const p = playerState.pos;
+    camera.position.copy(p).add(new THREE.Vector3(0, 8, 15));
+    controls.target.copy(p).add(new THREE.Vector3(0, 1.5, 0));
+    showToast('✨ 導覽完成！靠近各島專家按 F 對話點亮信標');
+  }
+
+  function enterSandbox() {
+    try {
+      SoundEngine.init();
+      SoundEngine.playTeleport();
+    } catch (err) {
+      console.warn('AudioContext init skipped:', err);
+    }
+    const overlay = document.getElementById('intro-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+    }
+    startFlyover();
+  }
+  const startBtn = document.getElementById('start-btn');
+  if (startBtn) {
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      enterSandbox();
+    });
+  }
+
+  document.getElementById('skip-flyover-btn').addEventListener('click', endFlyover);
+  document.getElementById('replay-intro-btn').addEventListener('click', () => {
+    menuDropdown.classList.remove('open');
+    startFlyover();
+  });
+
+  const menuDropdown = document.getElementById('menu-dropdown');
+  document.getElementById('menu-toggle-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menuDropdown.classList.toggle('open');
+  });
+  window.addEventListener('click', (e) => {
+    if (!menuDropdown.contains(e.target) && e.target.id !== 'menu-toggle-btn') {
+      menuDropdown.classList.remove('open');
+    }
+  });
+
+  const soundBtn = document.getElementById('sound-toggle-btn');
+  soundBtn.addEventListener('click', () => {
+    SoundEngine.enabled = !SoundEngine.enabled;
+    if (SoundEngine.enabled) SoundEngine.init();
+    soundBtn.textContent = SoundEngine.enabled ? '🔊 音效：開' : '🔇 音效：關';
+    soundBtn.classList.toggle('active', SoundEngine.enabled);
+  });
+
+  const hudLayers = document.querySelectorAll('.hud-layer');
+  let idleTimer = null;
+  let hudForceHidden = false;
+
+  function resetIdleTimer() {
+    if (hudForceHidden) return;
+    hudLayers.forEach(el => el.classList.remove('hud-idle'));
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!menuDropdown.classList.contains('open') && !dialogueModal.classList.contains('open')) {
+        hudLayers.forEach(el => el.classList.add('hud-idle'));
+      }
+    }, 5000);
+  }
+  window.addEventListener('mousemove', resetIdleTimer);
+  window.addEventListener('mousedown', resetIdleTimer);
+  resetIdleTimer();
+
+  // ==========================================
+  // 11. 物理、傳送系統與鍵盤控制
+  // ==========================================
+  const teleportTargets = {
+    unit1:  { name: '主島・UI/UX 設計工坊', pos: new THREE.Vector3(-8, 0, 32.5), camOffset: new THREE.Vector3(4, 7.5, 13) },
+    unit2:  { name: '主島・HTML5 代碼神殿', pos: new THREE.Vector3(10, 0, 7.5), camOffset: new THREE.Vector3(-4, 7.5, 13) },
+    summit: { name: '山頂・全端星象儀', pos: new THREE.Vector3(0, 0, -14.5), camOffset: new THREE.Vector3(0, 8.5, 16) },
+    unit3:  { name: '衛星島 A・CSS3 彈性花園', pos: new THREE.Vector3(118, 25.5, 28), camOffset: new THREE.Vector3(0, 8, 15) },
+    unit4:  { name: '衛星島 B・JS 動態齒輪塔', pos: new THREE.Vector3(0, 39.5, -116), camOffset: new THREE.Vector3(0, 8, 15) },
+    unit5:  { name: '衛星島 C・雲端部署燈塔', pos: new THREE.Vector3(-122, 49.5, -7), camOffset: new THREE.Vector3(0, 8, 15) }
+  };
+
+  function getFloorHeightAt(x, z, currentY) {
+    let maxH = -999;
+    const mainH = getMainIslandHeight(x, z);
+    if (mainH > -900) {
+      maxH = Math.max(maxH, mainH);
+      if (x >= bridgeBounds.minX && x <= bridgeBounds.maxX && z >= bridgeBounds.minZ && z <= bridgeBounds.maxZ) {
+        maxH = Math.max(maxH, getBridgeHeight(z));
+      }
+    }
+    for (const sat of satelliteIslands) {
+      const d = Math.hypot(x - sat.x, z - sat.z);
+      if (d <= sat.radius) {
+        maxH = Math.max(maxH, sat.y + 1.2 - THREE.MathUtils.smoothstep(d, sat.radius - 4, sat.radius) * 1.2);
+      }
+    }
+    for (const st of steppingStones) {
+      const d = Math.hypot(x - st.x, z - st.z);
+      const topY = st.mesh.position.y + 0.32;
+      if (d <= st.radius && currentY >= topY - 1.2) maxH = Math.max(maxH, topY);
+    }
+    // 可踩踏建築平台頂面高度（例如星象儀兩層台階、HTML5 神殿台階、工坊屋頂）
+    for (const c of cylinderColliders) {
+      if (c.walkable && Math.hypot(x - c.x, z - c.z) <= c.radius && currentY >= c.topY - 1.35) {
+        maxH = Math.max(maxH, c.topY);
+      }
+    }
+    for (const b of boxColliders) {
+      if (b.walkable && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && currentY >= b.topY - 1.35) {
+        maxH = Math.max(maxH, b.topY);
+      }
+    }
+    return maxH;
+  }
+
+  function resolveEntityCollisions(pos) {
+    const playerR = 0.48;
+    // 圓柱形障礙物水平推擠（可踩踏平台放寬 1.35 容差，讓自動上台階順暢運作）
+    for (const c of cylinderColliders) {
+      const stepTolerance = c.walkable ? 1.35 : 0.45;
+      if (pos.y >= c.topY - stepTolerance) continue;
+      const dx = pos.x - c.x;
+      const dz = pos.z - c.z;
+      const dist = Math.hypot(dx, dz);
+      const minDist = c.radius + playerR;
+      if (dist < minDist) {
+        const nx = dist > 0.0001 ? dx / dist : 0;
+        const nz = dist > 0.0001 ? dz / dist : 1;
+        pos.x = c.x + nx * minDist;
+        pos.z = c.z + nz * minDist;
+      }
+    }
+    // 矩形建築障礙物水平推擠
+    for (const b of boxColliders) {
+      const stepTolerance = b.walkable ? 1.35 : 0.45;
+      if (pos.y >= b.topY - stepTolerance) continue;
+      const minX = b.minX - playerR, maxX = b.maxX + playerR;
+      const minZ = b.minZ - playerR, maxZ = b.maxZ + playerR;
+      if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+        const dLeft = pos.x - minX, dRight = maxX - pos.x;
+        const dTop = pos.z - minZ, dBottom = maxZ - pos.z;
+        const m = Math.min(dLeft, dRight, dTop, dBottom);
+        if (m === dLeft) pos.x = minX;
+        else if (m === dRight) pos.x = maxX;
+        else if (m === dTop) pos.z = minZ;
+        else pos.z = maxZ;
+      }
+    }
+  }
+
+  const playerState = {
+    pos: new THREE.Vector3(0, getMainIslandHeight(0, 46) + 0.1, 46),
+    vel: new THREE.Vector3(0, 0, 0),
+    onGround: true, isGliding: false, glideEnergy: 100,
+    lastSafePos: new THREE.Vector3(0, getMainIslandHeight(0, 46) + 0.5, 46),
+    facingAngle: Math.PI
+  };
+  playerGroup.position.copy(playerState.pos);
+  controls.target.copy(playerState.pos).add(new THREE.Vector3(0, 1.5, 0));
+
+  const zoneLabelEl = document.getElementById('current-zone');
+  const tpButtons = document.querySelectorAll('.tp-btn');
+
+  function teleportTo(key) {
+    if (isFlyoverActive) endFlyover();
+    closeDialogue();
+    const target = teleportTargets[key];
+    if (!target) return;
+    SoundEngine.playTeleport();
+    const p = target.pos.clone();
+    if (key === 'unit1' || key === 'unit2' || key === 'summit') {
+      p.y = getMainIslandHeight(p.x, p.z) + 0.2;
+    }
+    playerState.pos.copy(p);
+    playerState.vel.set(0, 0, 0);
+    playerState.isGliding = false;
+    playerState.glideEnergy = 100;
+    playerState.lastSafePos.copy(p);
+    playerGroup.position.copy(p);
+
+    const offset = target.camOffset || new THREE.Vector3(0, 8, 15);
+    camera.position.copy(p).add(offset);
+    controls.target.copy(p).add(new THREE.Vector3(0, 1.5, 0));
+    zoneLabelEl.textContent = '📍 ' + target.name;
+    tpButtons.forEach(b => b.classList.toggle('active', b.dataset.target === key));
+    resetIdleTimer();
+  }
+
+  tpButtons.forEach(btn => btn.addEventListener('click', () => {
+    btn.blur();
+    teleportTo(btn.dataset.target);
+  }));
+
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    resetIdleTimer();
+
+    if (e.code === 'Escape') {
+      if (dialogueModal.classList.contains('open')) closeDialogue();
+      else if (isFlyoverActive) endFlyover();
+    }
+    if ((e.code === 'KeyF' || e.key === 'f' || e.key === 'F') && !isFlyoverActive && !dialogueModal.classList.contains('open')) {
+      if (nearbyBeacon) openUnitDialogue(nearbyBeacon);
+    }
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      hudForceHidden = !hudForceHidden;
+      hudLayers.forEach(el => { el.style.display = hudForceHidden ? 'none' : ''; });
+    }
+    if (e.code === 'Space' && !isFlyoverActive && !dialogueModal.classList.contains('open')) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (playerState.onGround) {
+        playerState.vel.y = 12.2;
+        playerState.onGround = false;
+        SoundEngine.playJump();
+      } else if (!playerState.isGliding && playerState.glideEnergy > 10) {
+        playerState.isGliding = true;
+      }
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'Space') playerState.isGliding = false;
+  });
+
+  const toastEl = document.getElementById('toast-msg');
+  let toastTimer = null;
+  function showToast(msg, duration = 2600) {
+    toastEl.textContent = msg;
+    toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, duration);
+  }
+
+  // Debug 監控支援 (?debug)
+  const debugMode = new URLSearchParams(window.location.search).has('debug');
+  const debugPanel = document.getElementById('debug-panel');
+  if (debugMode) debugPanel.style.display = 'block';
+  let frameCount = 0, fpsTimer = 0, currentFps = 60;
+
+  // ==========================================
+  // 12. 主循環更新
+  // ==========================================
+  const clock = new THREE.Clock();
+  const glideFillEl = document.getElementById('glide-bar-fill');
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.getElapsedTime();
+
+    skyUniforms.uTime.value = elapsed;
+
+    // 動畫更新
+    armillaryRings.forEach((ring, idx) => {
+      ring.rotation.y += dt * (0.35 + idx * 0.15);
+      ring.rotation.x += dt * 0.18;
+    });
+    summitBeam.material.opacity = 0.18 + Math.sin(elapsed * 2.0) * 0.07;
+
+    // 5 座信標與 5 位 NPC 動畫
+    beaconObjects.forEach((b, idx) => {
+      b.ring.rotation.z += dt * (b.lit ? 2.4 : 0.9);
+      b.ring.scale.setScalar(b.lit ? 1.15 + Math.sin(elapsed * 4 + idx) * 0.08 : 1.0);
+      b.beam.material.opacity = (b.lit ? 0.36 : 0.14) + Math.sin(elapsed * 2.5 + idx) * 0.06;
+
+      // NPC 朝向玩家與呼吸揮手
+      b.npcRig.group.lookAt(playerState.pos.x, b.npcRig.group.position.y, playerState.pos.z);
+      b.npcRig.marker.rotation.y += dt * 2.5;
+      b.npcRig.marker.position.y = 2.38 + Math.sin(elapsed * 3.2 + idx) * 0.09;
+      b.npcRig.rArm.rotation.z = Math.sin(elapsed * 3.0 + idx) * 0.22 - 0.15;
+      b.npcRig.propGroup.rotation.y += dt * 1.5;
+    });
+
+    // 5 枚知識信物旋轉與近距離自動收集
+    collectibles.forEach((c, idx) => {
+      if (c.collected) return;
+      c.group.position.y = c.baseY + Math.sin(elapsed * 2.6 + idx) * 0.35;
+      c.core.rotation.y += dt * 2.2;
+      c.halo.rotation.z += dt * 1.8;
+      if (!isFlyoverActive && playerState.pos.distanceTo(c.group.position) < 3.4) {
+        c.collected = true;
+        c.group.visible = false;
+        SoundEngine.playCollect();
+        showToast(`💎 獲得知識信物：「${c.name}」！`);
+        updateQuestProgress();
+      }
+    });
+
+    // 極光慶典流星雨
+    if (isFinaleTriggered) {
+      meteorMeshes.forEach(m => {
+        m.x -= m.speed * 0.65 * dt;
+        m.y -= m.speed * dt;
+        if (m.y < -10) {
+          m.x = (Math.random() - 0.3) * 340;
+          m.y = 140 + Math.random() * 90;
+          m.z = (Math.random() - 0.5) * 340;
+        }
+        m.mesh.position.set(m.x, m.y, m.z);
+      });
+    }
+
+    cyberBirds.forEach(b => {
+      b.angle += dt * b.speed;
+      const nx = b.centerX + Math.cos(b.angle) * b.radius;
+      const nz = b.centerZ + Math.sin(b.angle) * b.radius;
+      const ny = b.baseY + Math.sin(elapsed * 1.5 + b.flapPhase) * 1.6;
+      b.group.position.set(nx, ny, nz);
+      b.group.lookAt(b.centerX + Math.cos(b.angle + 0.05) * b.radius, ny, b.centerZ + Math.sin(b.angle + 0.05) * b.radius);
+      const flap = Math.sin(elapsed * 10 + b.flapPhase) * 0.45;
+      b.leftWing.rotation.z = flap; b.rightWing.rotation.z = -flap;
+    });
+
+    skyJellyfish.forEach(jf => {
+      jf.mesh.position.y = jf.baseY + Math.sin(elapsed * 1.2 + jf.phase) * 2.4;
+      jf.mesh.rotation.y += dt * 0.3;
+    });
+
+    const aPos = ambientGeo.attributes.position;
+    for (let i = 0; i < ambientCount; i++) {
+      let y = aPos.getY(i) - ambientSpeeds[i] * dt;
+      if (y < -15) y = 85;
+      aPos.setY(i, y);
+    }
+    aPos.needsUpdate = true;
+
+    steppingStones.forEach(st => {
+      st.mesh.position.y = st.baseY + Math.sin(elapsed * 2.2 + st.phase) * 0.25;
+    });
+
+    boostRings.forEach(ring => {
+      ring.mesh.rotation.z += dt * 1.8;
+      if (ring.cooldown > 0) ring.cooldown -= dt;
+      if (!isFlyoverActive && playerState.pos.distanceTo(ring.pos) < 3.6 && ring.cooldown <= 0) {
+        ring.cooldown = 1.2;
+        playerState.vel.copy(ring.dir).multiplyScalar(32);
+        playerState.vel.y = Math.max(playerState.vel.y, 13.5);
+        playerState.onGround = false;
+        playerState.isGliding = true;
+        playerState.glideEnergy = 100;
+        SoundEngine.playBoost();
+        showToast('⚡ 穿過加速風圈！已進入高空滑翔推進');
+      }
+    });
+
+    if (isFlyoverActive) {
+      flyoverProgress += dt * 0.24;
+      const segIdx = Math.floor(flyoverProgress);
+      if (segIdx >= flyoverWaypoints.length - 1) {
+        endFlyover();
+      } else {
+        const localT = flyoverProgress - segIdx;
+        const smoothT = localT * localT * (3 - 2 * localT);
+        const wpA = flyoverWaypoints[segIdx];
+        const wpB = flyoverWaypoints[segIdx + 1];
+        camera.position.lerpVectors(wpA.pos, wpB.pos, smoothT);
+        const lookPt = new THREE.Vector3().lerpVectors(wpA.look, wpB.look, smoothT);
+        camera.lookAt(lookPt);
+        flyoverCaption.textContent = wpA.text;
+      }
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // 對話視窗開啟時暫停角色位移
+    const isModalOpen = dialogueModal.classList.contains('open');
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0; forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const moveDir = new THREE.Vector3();
+    if (!isModalOpen) {
+      if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(forward);
+      if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
+    }
+
+    const isMoving = moveDir.lengthSq() > 0.001;
+    if (isMoving) {
+      moveDir.normalize();
+      const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+      let diff = targetAngle - playerState.facingAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      playerState.facingAngle += diff * Math.min(1, dt * 12);
+    }
+
+    const isSprint = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+    const sprintMult = isSprint ? 1.65 : 1.0;
+    const baseSpeed = playerState.isGliding ? 14.5 : 10.5 * sprintMult;
+
+    const accel = playerState.onGround ? 14 : 5;
+    playerState.vel.x = THREE.MathUtils.lerp(playerState.vel.x, moveDir.x * baseSpeed, Math.min(1, dt * accel));
+    playerState.vel.z = THREE.MathUtils.lerp(playerState.vel.z, moveDir.z * baseSpeed, Math.min(1, dt * accel));
+
+    if (playerState.isGliding && playerState.glideEnergy > 0 && playerState.vel.y < 0) {
+      playerState.vel.y = Math.max(playerState.vel.y - 6.0 * dt, -2.6);
+      playerState.glideEnergy = Math.max(0, playerState.glideEnergy - 22 * dt);
+      if (playerState.glideEnergy <= 0) playerState.isGliding = false;
+    } else {
+      playerState.vel.y -= 28.0 * dt;
+      if (playerState.onGround) playerState.glideEnergy = Math.min(100, playerState.glideEnergy + 45 * dt);
+    }
+
+    gliderGroup.visible = playerState.isGliding;
+    glideFillEl.style.width = playerState.glideEnergy + '%';
+
+    const prevPos = playerState.pos.clone();
+    playerState.pos.addScaledVector(playerState.vel, dt);
+    resolveEntityCollisions(playerState.pos);
+
+    const radialDist = Math.hypot(playerState.pos.x, playerState.pos.z);
+    if (radialDist > 235) {
+      const pushBack = new THREE.Vector2(-playerState.pos.x, -playerState.pos.z).normalize();
+      playerState.vel.x += pushBack.x * 24 * dt;
+      playerState.vel.z += pushBack.y * 24 * dt;
+    }
+
+    const floorY = getFloorHeightAt(playerState.pos.x, playerState.pos.z, playerState.pos.y);
+    // 允許行走時自動順暢踏上階梯（最高單幀自動抬升 1.35 單位，不需跳躍即可爬樓梯）
+    const maxStepUp = 1.35;
+    if (floorY > -900 && playerState.pos.y <= floorY + maxStepUp && playerState.vel.y <= 3.0) {
+      playerState.pos.y = floorY;
+      playerState.vel.y = 0;
+      playerState.onGround = true;
+      playerState.isGliding = false;
+      playerState.lastSafePos.copy(playerState.pos);
+    } else {
+      playerState.onGround = false;
+    }
+
+    if (playerState.pos.y < -18) {
+      playerState.pos.copy(playerState.lastSafePos).add(new THREE.Vector3(0, 2.5, 0));
+      playerState.vel.set(0, 0, 0);
+      playerState.isGliding = false;
+      playerState.glideEnergy = 100;
+      SoundEngine.playRescue();
+      showToast('🌀 觸發雲海上升氣流，已將您安全送回島嶼！');
+    }
+
+    // 偵測附近可對話 NPC / 信標
+    nearbyBeacon = null;
+    for (const b of beaconObjects) {
+      if (playerState.pos.distanceTo(b.npcRig.group.position) < 5.5 || playerState.pos.distanceTo(b.group.position) < 5.5) {
+        nearbyBeacon = b;
+        break;
+      }
+    }
+    if (nearbyBeacon && !isModalOpen) {
+      interactPrompt.style.display = 'flex';
+      interactPrompt.innerHTML = `💬 按 <kbd>F</kbd> 或點擊與「${nearbyBeacon.unit.role.split('：')[1]}」對話`;
+    } else {
+      interactPrompt.style.display = 'none';
+    }
+
+    if (isMoving || playerState.isGliding) {
+      trailTimer += dt;
+      if (trailTimer >= (isSprint || playerState.isGliding ? 0.045 : 0.1)) {
+        trailTimer = 0;
+        spawnTrailDot(playerState.pos, isSprint || playerState.isGliding);
+      }
+      if (playerState.onGround &&
+          Math.abs(playerState.pos.x - waterPool.x) < waterPool.radiusX &&
+          Math.abs(playerState.pos.z - waterPool.z) < waterPool.radiusZ &&
+          playerState.pos.y <= waterPool.y + 0.35) {
+        rippleTimer += dt;
+        if (rippleTimer >= 0.22) {
+          rippleTimer = 0;
+          spawnWaterRipple(playerState.pos.x, waterPool.y, playerState.pos.z);
+        }
+      }
+    }
+
+    for (let i = trailParticles.length - 1; i >= 0; i--) {
+      const p = trailParticles[i];
+      p.life -= dt;
+      if (p.life <= 0) { scene.remove(p.mesh); trailParticles.splice(i, 1); }
+      else { const r = p.life / p.maxLife; p.mesh.material.opacity = r * 0.8; p.mesh.scale.setScalar(r); }
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.life -= dt;
+      if (r.life <= 0) { scene.remove(r.mesh); ripples.splice(i, 1); }
+      else { const prog = 1 - r.life / r.maxLife; r.mesh.scale.setScalar(1 + prog * 4.5); r.mesh.material.opacity = (1 - prog) * 0.75; }
+    }
+
+    const deltaMove = playerState.pos.clone().sub(prevPos);
+    playerGroup.position.copy(playerState.pos);
+    playerGroup.rotation.y = playerState.facingAngle;
+
+    if (isMoving && playerState.onGround) {
+      const swing = Math.sin(elapsed * 12 * sprintMult) * 0.55;
+      leftLeg.rotation.x = swing; rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.7; rightArm.rotation.x = swing * 0.5;
+      bodyGroup.position.y = Math.abs(Math.sin(elapsed * 12 * sprintMult)) * 0.08;
+    } else {
+      leftLeg.rotation.x = 0; rightLeg.rotation.x = 0;
+      leftArm.rotation.x = 0; rightArm.rotation.x = 0;
+      bodyGroup.position.y = Math.sin(elapsed * 2.5) * 0.03;
+    }
+
+    controls.target.add(deltaMove);
+    camera.position.add(deltaMove);
+    controls.update();
+
+    // 樹冠視線防遮擋
+    const tmpWorldPos = new THREE.Vector3();
+    treeCanopies.forEach(canopy => {
+      canopy.getWorldPosition(tmpWorldPos);
+      const distToCam = tmpWorldPos.distanceTo(camera.position);
+      const targetOp = distToCam < 10.5 ? Math.max(0.18, (distToCam - 4.0) / 6.5) : 1.0;
+      canopy.material.opacity = THREE.MathUtils.lerp(canopy.material.opacity, targetOp, Math.min(1, dt * 10));
+    });
+
+    renderer.render(scene, camera);
+
+    if (debugMode) {
+      frameCount++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        currentFps = Math.round(frameCount / fpsTimer);
+        frameCount = 0; fpsTimer = 0;
+      }
+      debugPanel.innerHTML = `FPS: ${currentFps} | Quality: ${currentQuality}<br>Pos: (${playerState.pos.x.toFixed(1)}, ${playerState.pos.y.toFixed(1)}, ${playerState.pos.z.toFixed(1)})<br>DrawCalls: ${renderer.info.render.calls}`;
+    }
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+})();
+</script>
+</body>
+</html>
